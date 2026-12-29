@@ -51,6 +51,15 @@ diff --git a/hotspot-mod-v1.0/SyncMyMod/files/other/hostapd.conf b/hotspot-mod-v
 index d697385..f6ffd79 100644
 --- a/hotspot-mod-v1.0/SyncMyMod/files/other/hostapd.conf
 +++ b/hotspot-mod-v1.1/SyncMyMod/files/other/hostapd.conf
+@@ -98,7 +98,7 @@
+ # Country code (ISO/IEC 3166-1). Used to set regulatory domain.
+ # Set as needed to indicate country in which device is operating.
+ # This can limit available channels and transmit power.
+-country_code=IT
++country_code=CN
+ 
+ # Enable IEEE 802.11d. This advertises the country_code and the set of allowed
+ # channels and transmit power levels based on the regulatory limits. The
 @@ -111,7 +111,7 @@ ieee80211d=1
  # available. DFS support is required on outdoor 5 GHz channels in most countries
  # of the world. This can be used only with ieee80211d=1.
