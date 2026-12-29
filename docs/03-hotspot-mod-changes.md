@@ -39,7 +39,18 @@ Notes:
 
 ## 2. `files/other/hostapd.conf`
 
-Two single‑line changes (everything else identical to v1.0):
+Three single‑line changes (everything else identical to v1.0):
+
+```diff
+-country_code=IT
++country_code=CN
+```
+
+* `country_code=IT` came from the upstream author's European default. ETSI/IT **does not allow 5 GHz channels
+  149–165**, which are the channels Chinese iPhones commonly use for Personal Hotspot (wireless CarPlay).
+  Because `NET_WifiConnectionMgr` filters scan results by `/tmp/tiwlanRegDomain.ini` + country code, the head
+  unit could not see the iPhone 12 hotspot on ch149 even though dual‑band was working. `CN` allows
+  36–48, 52–64 **and 149–165**; set `country_code` to your own country outside China. See `docs/04-*.md`.
 
 ```diff
 -ieee80211h=1
