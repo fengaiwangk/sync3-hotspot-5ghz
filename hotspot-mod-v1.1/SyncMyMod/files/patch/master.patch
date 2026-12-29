@@ -1,0 +1,139 @@
+--- /fs/mp/etc/dhcpd.conf
++++ /fs/mp/etc/dhcpd.conf
+@@ -13,7 +13,7 @@ option domain-name-servers 8.8.8.8,8.8.4.4;
+ # This is a very basic subnet declaration.
+ subnet 192.168.100.0 netmask 255.255.255.0 {
+         interface tiw_sap0;
+-    option routers 192.168.1.1;
++    option routers 192.168.100.1;
+     option broadcast-address 192.168.100.255;
+     range 192.168.100.51 192.168.100.255;
+     default-lease-time 7200;
+--- /fs/mp/etc/pf-tiw_sta0.conf
++++ /fs/mp/etc/pf-tiw_sta0.conf
+@@ -5,6 +5,9 @@ set fingerprints "/etc/pf.os"
+ ## Interface skipping
+ set skip on lo0
+ 
++## Routes AP clients through STA interface
++nat on tiw_sta0 from 192.168.100.0/24 to any -> (tiw_sta0)
++
+ ## FILTER RULES 
+ 
+ # silently drop TCP non-SYN packets, the remaining ruleset only deals with
+--- /fs/mp/fordhmi/imports/Hmi/Ford/viewDesc/dynamic-view-descriptor.json
++++ /fs/mp/fordhmi/imports/Hmi/Ford/viewDesc/dynamic-view-descriptor.json
+@@ -81,6 +81,18 @@
+             "file": "imports/Hmi/Ford/Popups/DriverRestrictionTypeKPopup.qml",
+             "spec": "H29a v87",
+             "focus": "SystemFocus"
++        },
++        {
++            "id": "InternetWifiChangePasswordPopup",
++            "file": "imports/Hmi/Ford/Popups/InternetWifiChangePasswordPopup.qml",
++            "spec": "Ford HMI",
++            "focus": "SystemFocus"
++        },
++        {
++            "id": "InternetWifiChangeSSIDNamePopup",
++            "file": "imports/Hmi/Ford/Popups/InternetWifiChangeSSIDNamePopup.qml",
++            "spec": "Ford HMI",
++            "focus": "SystemFocus"
+         }
+     ]
+ }
+--- /fs/mp/fordhmi/qml/hmisettings/internet-wifi/InternetWifiSettings.qml
++++ /fs/mp/fordhmi/qml/hmisettings/internet-wifi/InternetWifiSettings.qml
+@@ -53,6 +53,53 @@ SettingsView {
+             moreInfoPopupSize: HmiGui.Huge
+         },
+ 
++        SettingsSwitch {
++            id: hotspotButton
++            text: qsTr("Vehicle Hotspot", "switchContext")
++            active: AL2HMIBridge.wifiSource.wifiStatus === AL2HMIBridge.WifiSource.WifiOn
++            toggled: hotspotEnabled
++
++            onToggleButtonClicked: {
++                if (hotspotEnabled)
++                    stopAP()
++                else
++                    startAP()
++            }
++
++            infoButtonVisible: true
++            moreInfoText: qsTr("Turning the Vehicle Hotspot on allows Wi-Fi-enabled devices to connect to the vehicle's Vehicle Hotspot.  Turning the Vehicle Hotspot off severs existing Wi-Fi connections, and does not permit any new connections. If the Vehicle Hotspot turns to on-disabled, it shall turn on as soon as the Vehicle Hotspot enablement conditions are met. The signal strength of the vehicle's cellular modem connection and the technology being used are displayed when the Vehicle Hotspot is turned on.")
++            moreInfoTitle: qsTr("Vehicle Hotspot On/Off")
++            moreInfoPopupSize: HmiGui.Huge
++        },
++
++        ArrowButton {
++            id: changeSsidNameButton
++            text: qsTr("Change SSID Name")
++            visible: hotspotEnabled
++            infoButtonVisible: true
++            moreInfoText: qsTr("The SSID is the Vehicle Hotspot's network name. To change the SSID, click the Change SSID Name option and select a new SSID between 1-32 ASCII characters. Note: if the SSID is changed, connected devices will be disconnected.")
++            moreInfoTitle: qsTr("Change SSID")
++            onClicked: {
++				ViewController.requestDynamicPopup("InternetWifiChangeSSIDNamePopup", {})
++            }
++            moreInfoPopupSize: HmiGui.Huge
++            moreInfoLabelVariation: HmiGui.DefaultLabelVariation
++        },
++
++        ArrowButton {
++            id: changePasswordButton
++            text: qsTr("Change Password")
++            visible: hotspotEnabled
++            infoButtonVisible: true
++            moreInfoText: qsTr("The password is needed to connect Wi-Fi enabled devices to the vehicle's Vehicle Hotspot. To change the password, click the Change Password option and select a new password between 8-15 ASCII characters. Note: if the password is changed, connected devices will be disconnected.")
++            moreInfoTitle: qsTr("Change Password", "moreInfoContext")
++            onClicked: {
++                ViewController.requestDynamicPopup("InternetWifiChangePasswordPopup", {})
++            }
++            moreInfoPopupSize: HmiGui.Huge
++            moreInfoLabelVariation: HmiGui.DefaultLabelVariation
++        },
++
+         ArrowButton {
+             id: viewAvailableNetworkButton
+             objectName: "InternetWifiSettings_viewAvailableNetworkButton"
+@@ -96,4 +143,38 @@ SettingsView {
+             moreInfoPopupSize: HmiGui.Huge
+         }
+     ]
++
++    property bool hotspotEnabled: false
++
++    Connections {
++        target: wifiButton
++        onToggledChanged: {
++            if (!wifiButton.toggled && hotspotEnabled)
++                stopAP()
++        }
++    }
++
++    Component.onCompleted: {
++        var xhr = new XMLHttpRequest();
++        xhr.onreadystatechange = function() {
++            if (xhr.readyState === XMLHttpRequest.DONE)
++                hotspotEnabled = (xhr.responseText.trim() === "enable");
++        }
++        xhr.open("GET", "file:///fs/rwdata/fmods/mods/ap_status.txt");
++        xhr.send();
++    }
++
++    function startAP() {
++        var xhr = new XMLHttpRequest();
++        xhr.open("PUT", "file:///fs/tmpfs/commands");
++        xhr.send("/fs/mp/scripts/fmods/ap_mode.sh enable");
++        hotspotEnabled = true;
++    }
++
++    function stopAP() {
++        var xhr = new XMLHttpRequest();
++        xhr.open("PUT", "file:///fs/tmpfs/commands");
++        xhr.send("/fs/mp/scripts/fmods/ap_mode.sh disable");
++        hotspotEnabled = false;
++    }
+ }
