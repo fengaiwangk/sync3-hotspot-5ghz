@@ -1,24 +1,29 @@
-# tools/usb_installer_v3.sh — optional USB auto‑run daemon
+# USB auto‑run daemons (`usb_installer_v3.sh`, `usb_installer_v4.sh`)
 
-Only needed if you do your own USB‑only diagnostics on the head unit. The stock
-`/fs/mp/scripts/usb_installer.sh` (374 B) works once per boot and can get stuck on its `DONE` flag;
-this replacement (747 B) is stateless wrt mount events:
+Only needed if you do your own USB‑only diagnostics on the head unit. Neither is required for the
+Hotspot v1.1 patch itself — purely debugging aids. The stock `/fs/mp/scripts/usb_installer.sh` (374 B)
+works once per boot and can get stuck on its `DONE` flag.
 
-* on every 2 s tick, if `/fs/usb0/SyncMyMod/autoinstall.sh` and `SyncMyMod/trigger.txt` exist, it computes
-  `key = cksum(trigger.txt)_cksum(autoinstall.sh)`;
-* if `key` != `/tmp/usb_last_key` (RAM, resets each boot) it runs `autoinstall.sh`, then stores the key;
-* logs `RUN key=… prev=…` / `DONE rc=… key=…` to `/fs/rwdata/fmods/mods/usb_daemon.log`.
+| Version | Trigger | Reinsert same stick without reboot? |
+|---|---|---|
+| `usb_installer_v4.sh` **(recommended)** | USB mount edge (`PRESENT` 0→1) | **Yes** — runs once per insertion |
+| `usb_installer_v3.sh` (superseded) | `cksum(trigger.txt)_cksum(autoinstall.sh)` != `/tmp/usb_last_key` | No — `/tmp` key only cleared on reboot |
 
-Install (as root on the unit; `/fs/mp` is normally mounted RO — use `remount_rw.sh` / `remount_ro.sh` from
-`/fs/rwdata/dev/`):
+Both log `RUN` / `DONE` to `/fs/rwdata/fmods/mods/usb_daemon.log`. See `docs/04-usb-daemon-and-country-code.md`
+for the full root cause and the hot‑swap snippet.
+
+Install v4 (as root on the unit; `/fs/mp` is normally mounted RO — use `remount_rw.sh` / `remount_ro.sh`
+from `/fs/rwdata/dev/`):
 
 ```sh
 cp /fs/mp/scripts/usb_installer.sh /fs/rwdata/fmods/mods/usb_installer.sh.bak_orig
-cp usb_installer_v3.sh /fs/mp/scripts/usb_installer.sh
+cp usb_installer_v4.sh /fs/mp/scripts/usb_installer.sh
 chmod 755 /fs/mp/scripts/usb_installer.sh
+# hot-swap the running daemon (no reboot):
+OLD=$(pidin ar | grep '/fs/mp/scripts/usb_installer.sh' | grep -v grep | awk '{print $1}' | head -1)
+[ -n "$OLD" ] && slay "$OLD"
+on /bin/sh /fs/mp/scripts/usb_installer.sh >/dev/null 2>&1 &
 ```
-
-Takes effect after a reboot. Not required for the Hotspot v1.1 patch itself — purely a debugging aid.
 
 Tips from the field:
 
