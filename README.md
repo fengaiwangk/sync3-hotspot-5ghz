@@ -17,7 +17,9 @@ This repository contains:
 | `docs/01-root-cause.md` | Full reverse‑engineering evidence (why 5GHz failed, how `MY` selects the ini) |
 | `docs/02-debug-journal.md` | Everything that was tried on 2026‑12‑29, including the **USB process guardian** and the dead‑ends (runtime `io-pkt` reload, watchdog reboots) |
 | `docs/03-hotspot-mod-changes.md` | What changed in Hotspot v1.1, merge/verify/rollback notes for the upstream author |
-| `tools/usb_installer_v3.sh` | Small custom USB auto‑run daemon (used during diagnostics; optional) |
+| `docs/04-usb-daemon-and-country-code.md` | **Two follow‑up fixes**: `country_code=CN` (iPhone 12 / wireless CarPlay scan on ch149) and USB loader UI without reboot |
+| `tools/usb_installer_v4.sh` | **Recommended** USB auto‑run daemon: mount‑edge trigger, no reboot needed |
+| `tools/usb_installer_v3.sh` | Superseded cksum‑key daemon (kept for history) |
 
 ---
 
@@ -66,8 +68,8 @@ After reboot: `/tmp/tiwlan.bin` checksum is `379764619` (dual‑band, instead of
 1. Copy the folder `hotspot-mod-v1.1/` to the root of a FAT32 USB stick (it must contain `SyncMyMod/` and
    `DONTINDX.MSA`), like the original FMods mod packages.
 2. Plug the stick into the car. FMods USB installer runs `SyncMyMod/autoinstall.sh`:
-   * copies the fixed `hostapd.conf` (5 GHz ch 36, `ieee80211h=0`, **`wpa_key_mgmt=WPA-PSK`** — fixes the
-     "asks for username" WPA‑EAP prompt) and `ap_mode.sh`;
+   * copies the fixed `hostapd.conf` (5 GHz ch 36, **`country_code=CN`** — see §2b below, `ieee80211h=0`,
+     **`wpa_key_mgmt=WPA-PSK`** — fixes the "asks for username" WPA‑EAP prompt) and `ap_mode.sh`;
    * patches `dynamic-view-descriptor.json`, `InternetWifiSettings.qml` and `pf`/`dhcpd` confs (from original 1.0);
    * **adds `MY=17; export MY;` before `SS_LaunchProcesses` in `/fs/mp/scripts/startup_gf.sh`** (backup:
      `/fs/rwdata/fmods/mods/startup_gf.sh.bak_before_hotspot`);
@@ -82,8 +84,23 @@ instead — see `docs/03-hotspot-mod-changes.md` (that's all the patch does):
 # 1) boot patch (once, persistent)
 cp /fs/mp/scripts/startup_gf.sh /fs/rwdata/fmods/mods/startup_gf.sh.bak_before_hotspot
 sed -i 's#^on -p 20  \$GF_ROOT/apps/SS_LaunchProcesses#MY=17; export MY; on -p 20  $GF_ROOT/apps/SS_LaunchProcesses#' /fs/mp/scripts/startup_gf.sh
-# 2) hostapd.conf: hw_mode=a, channel=36, ieee80211h=0, wpa_key_mgmt=WPA-PSK
+# 2) hostapd.conf: country_code=CN, hw_mode=a, channel=36, ieee80211h=0, wpa_key_mgmt=WPA-PSK
 ```
+
+### 2b. Two follow‑up fixes (also in v1.1)
+
+**iPhone 12 / wireless CarPlay not appearing in the Wi‑Fi list.** Upstream Hotspot 1.0 ships
+`country_code=IT` (ETSI, no 5 GHz ch149–165). Chinese iPhones put Personal Hotspot on ch149, which
+`NET_WifiConnectionMgr` filters out via `/tmp/tiwlanRegDomain.ini`. Changing `country_code=CN` in
+`/fs/mp/etc/hostapd.conf` (allowed: 36–48, 52–64, 149–165) fixes it. Also remember: for wireless CarPlay the
+iPhone must **not** be connected to `Sync3_AP` — forget `Sync3_AP` on the iPhone and enable Personal Hotspot.
+Full evidence: `docs/04-usb-daemon-and-country-code.md`.
+
+**USB loader UI only appears after a reboot.** The v3 diagnostic daemon deduplicated on a cksum key stored
+in `/tmp/usb_last_key`; since `/tmp` is RAM, reinserting the same stick did nothing until reboot.
+`tools/usb_installer_v4.sh` triggers on the USB mount edge (unplug → reinsert always runs once), and can be
+hot‑swapped from a USB script without rebooting the head unit. Full log evidence + hot‑swap snippet:
+`docs/04-usb-daemon-and-country-code.md`.
 
 ## 3. Verify
 
@@ -107,6 +124,9 @@ untouched by the boot patch.
 * `docs/03-hotspot-mod-changes.md` lists the 2 file changes (≈ 25 lines) ready to merge; `patches/` has the
   diff. `ieee80211h=1` + `wpa_key_mgmt=WPA-PSK WPA-EAP` in the shipped `hostapd.conf` also caused a WPA‑EAP
   "username" prompt on iOS/iPadOS and DFS wait on some units — both fixed in v1.1.
+* `country_code=IT` in the shipped `hostapd.conf` hides CN‑region 5 GHz hotspots (ch149–165) from the car's
+  scan list; v1.1 uses `country_code=CN` — upstream may prefer deriving it from `ExportRegion.txt` /
+  `COUNTRY` so the mod works worldwide.
 * Credit: original mod © Au{R}oN (A‑TEAM) — www.fmods.net. This is an additive patch only.
 
 ## 5. Disclaimer
