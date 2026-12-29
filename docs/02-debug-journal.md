@@ -118,4 +118,23 @@ Requirement: **debug Wi‑Fi without depending on Wi‑Fi** (no SSH). Everything
 22:11  setmy patch (MY=17) in startup_gf line 749
 22:18  reboot → /tmp/tiwlan.bin = 379764619 (dual-band at boot) ✔
 22:25  set5g (hw_mode=a ch36) + daemon v3 → enableRole ifmode=2, phone on 5 GHz, internet OK ✔
+22:39  power-cycle: SSH recovered, /tmp/tiwlan.bin=379764619, Sync3_AP ch36 band=1 persisted ✔
+22:51  scanprobe finds country_code=IT (upstream default) → ch149–165 filtered out for CN iPhone hotspot
+22:55  setcn → country_code=CN; reboot → tiwlanRegDomain.bin 18671, AP still ch36 band=1 ✔
+22:57  daemon v3 still needs reboot to show UI (usb_daemon.log RUN prev= empty each boot)
+22:58  daemon v4 (USB mount-edge trigger + hot swap) deployed; see docs/04-*.md
 ```
+
+## 7. Two follow‑up bugs found after the 5GHz fix (22:39–22:58)
+
+Both are documented in detail, with evidence and fixes, in `docs/04-usb-daemon-and-country-code.md`:
+
+1. **"Car can't find iPhone 12 in the Wi‑Fi list"** — `country_code=IT` (upstream Hotspot 1.0 default)
+   excludes 5 GHz channels 149–165; CN iPhones use ch149 for Personal Hotspot. Fixed by `country_code=CN`
+   in `/fs/mp/etc/hostapd.conf` (and in the v1.1 mod). Also: iOS cannot broadcast Personal Hotspot while
+   associated with `Sync3_AP` — for wireless CarPlay, forget `Sync3_AP` on the iPhone and enable Personal Hotspot.
+2. **"USB loader UI only appears after a reboot"** — daemon v3 deduplicated on
+   `cksum(trigger.txt)_cksum(autoinstall.sh)` stored in `/tmp/usb_last_key`. `/tmp` is RAM, so only a reboot
+   cleared the key; reinserting the same stick ran nothing and showed no popup. `PopupPackage()` itself always
+   succeeded when the script ran. Fixed by **daemon v4** (USB mount‑edge trigger, no cksum key, hot‑swappable
+   without reboot).
